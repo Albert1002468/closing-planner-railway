@@ -2369,10 +2369,12 @@ function buildEvents(sale, price, rent, home){
   /* Phone and internet split on Oct 1, 2026: Apple Cash ($112, last paid Sep 14) is gone, the
      wireless plan is now billed by AT&T ($138.48 from Oct 7), and the old AT&T bill is internet
      only at $20 from Oct 2. September stays as it was paid (and keeps its labels, so anything
-     adjusted there stays attached). From November the internet bill is paid by credit card, so it
-     is inside the card payments, not a line of its own (Oct 2 stays, with your $0 edit). */
+     adjusted there stays attached). November's internet bill was paid by credit card (no line that
+     month). From December it drafts from checking again as "ATT PAYMENT": $19.69 on Dec 1 for the
+     Oct 10 – Nov 9 bill, so it is a line of its own on the 1st (Oct 2 stays, with your $0 edit). */
   E('2026-09-02',-80.65,'AT&T');
   E('2026-10-02',-20.00,'AT&T Internet');
+  monthly(1,'2026-12',TM()).forEach(d=>E(d,-19.69*inflAt(d),'AT&T Internet'));
   monthly(7,'2026-10','2026-12').forEach(d=>E(d,-138.48,'AT&T Wireless'));
   ['2026-09-01','2026-10-01'].forEach(d=>E(d,-50.00,'Credit-card autopays'));
   /* From November each card has its own line, so the bank's two autopays match one line each:
@@ -5580,7 +5582,10 @@ function bankDecide(t, claimed){
   if(r==='*ignore') return {action:'ignore'};
   const c=bankCands(t, claimed), best=c[0];
   if(best && best.rule && best.ratio<=0.5) return {action:'match', cand:best};
-  if(best && best.name && best.ratio<=0.10) return {action:'match', cand:best};
+  /* A learned payee rule points at ONE line, but a payee can have two ("ATT PAYMENT" is both AT&T
+     Wireless and AT&T Internet): when the rule's line is far off, a same-name line within 10% wins. */
+  const named=c.filter(x=>x.name && x.ratio<=0.10).sort((a,b)=>a.ratio-b.ratio||a.dd-b.dd)[0];
+  if(named) return {action:'match', cand:named};
   // The one line with that exact amount: within 3 days, or anywhere in the window when the bank is EARLY.
   const exact=c.filter(x=>x.diff<0.01);
   if(exact.length===1 && (exact[0].dd<=3 || t.date<exact[0].day)) return {action:'match', cand:exact[0]};
