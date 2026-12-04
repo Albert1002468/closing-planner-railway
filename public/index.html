@@ -5381,7 +5381,7 @@ $('multisave').addEventListener('click',async ()=>{
     if(out.signedOut){ location.reload(); return; }
     if(!r.ok){ msg.className='recmsg err'; msg.textContent=out.error||'Could not save.'; return; }
     const moved=recNote(out.shifted); applyShifted(out);
-    (out.items||[]).forEach(x=>{ if(x.cleared) delete ADJ[x.key]; else ADJ[x.key]=x; });
+    (out.items||[]).forEach(x=>{ if(x.cleared) delete ADJ[x.key]; else { ADJ[x.key]=x; handDone(x.key); } });
     OPPC={key:null}; MULTI=null; render();
     showDay(to); fillAdj();                               // follow them to their new day
     $('daymsg').textContent=`Moved ${sel.length} from ${shortDate(from)} to ${shortDate(to)}.`+moved;
@@ -5509,7 +5509,7 @@ $('adjsave').addEventListener('click',async ()=>{
                                  moveTo: to!==orig? to : null, note}, $('adjsave'));
   if(!out) return;
   const moved=recNote(out.shifted); applyShifted(out); delete out.shifted;
-  ADJ[out.key]=out; OPPC={key:null};
+  ADJ[out.key]=out; handDone(out.key); OPPC={key:null};
   render();
   showDay(out.moveTo || out.date);                  // follow it to the day it now lands on
   refill();
@@ -5658,6 +5658,12 @@ function bankRollPlan(claimed){
     }
   }
   return out;
+}
+/* You set a line by hand: the server stops carrying it forward (bank.js handEdited) — mirror that here,
+   so it stops saying "waiting" and this page doesn't roll it back over what you entered. */
+function handDone(key){
+  const r=BANK&&BANK.rolled&&BANK.rolled[key]; if(!r||r.done) return;
+  r.done=true; bankRollRefresh();
 }
 function bankRollRefresh(){ const p=bankRollPlan(new Set(BANK.claimed)); BANK_STUCK=p.stuck; BANK_WAIT=p.waiting; }
 async function bankRoll(){

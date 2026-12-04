@@ -602,6 +602,7 @@ const server = http.createServer((req, res) => {
                 saved.push({ key: row.key, cleared: true });
               } else {
                 const o = saveAdjustment(row, prev);
+                bank.handEdited([row.key]);
                 o.shifted.forEach(x => finalAct.set(x.date, x.actual));
                 delete o.shifted; saved.push(o);
               }
@@ -629,7 +630,7 @@ const server = http.createServer((req, res) => {
       const parsed = parseAdjustment(b, key);
       if (parsed.error) return json(res, 400, { error: parsed.error });
       let out;
-      try { store.tx(() => { out = saveAdjustment(parsed.row, prev); }); }
+      try { store.tx(() => { out = saveAdjustment(parsed.row, prev); bank.handEdited([key]); }); }
       catch { return json(res, 500, { error: 'Could not save the adjustment.' }); }
       return json(res, 200, out);
     });

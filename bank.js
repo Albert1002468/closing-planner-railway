@@ -366,6 +366,14 @@ module.exports = function makeBank({ store, localNow, json, readBody, KEY_RE, pa
     return { done, adjustments: saved, shifted: [...finalAct].map(([date, actual]) => ({ date, actual })) };
   }
 
+  /* A line you set by hand (amount, day or note) is yours: the bank stops carrying it forward, and
+     it no longer says "waiting". Runs inside the caller's store.tx. */
+  function handEdited(keys) {
+    const st = load(); let changed = false;
+    for (const k of keys) { const r = st.rolled[k]; if (r && !r.done) { r.done = true; changed = true; } }
+    if (changed) save(st);
+  }
+
   /* ---- routes (the gate in server.js has already required a signed-in session) ---- */
   function routes(req, res, url) {
     const p = url.pathname, post = req.method === 'POST';
@@ -411,5 +419,5 @@ module.exports = function makeBank({ store, localNow, json, readBody, KEY_RE, pa
     setTimeout(tick, 5000); setInterval(tick, EVERY);
   }
 
-  return { mode: READY ? 'email-alerts' : null, routes, extras, schedule };
+  return { mode: READY ? 'email-alerts' : null, routes, extras, schedule, handEdited };
 };
