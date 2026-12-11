@@ -184,12 +184,16 @@ module.exports = function makeBank({ store, localNow, json, readBody, KEY_RE, pa
     }
     /* A card hold that never posts (a theatre's $5 pre-authorisation): three morning summaries from its
        day on, none listing it, and the bank's balance never had it — so neither does the plan. Set
-       aside, not deleted: if it posts late, or is charged again, it comes back (`undrop`). */
+       aside, not deleted: if it posts late, or is charged again, it comes back (`undrop`).
+       Only what looks like a hold: $5 or less, or named as one (TEMP HOLD, PENDING, a hotel's check-in).
+       Wells Fargo's summary leaves some real postings out — a doctor's $98.45 "RECURRING PAYMENT" (Oct 20,
+       Nov 20 2026) was in the account but in no summary — so anything else stays counted. */
+    const holdLike = o => o.amount >= -5 || /\b(?:TEMP HOLD|HOLD|PENDING|HOTEL|INN|RESORT|SUITES)\b/i.test(o.name || '');
     const hasDigest = new Set(Object.values(st.tx).filter(x => x.src === 'digest').map(x => x.account));
     const summaries = d => Math.max(0, ...Object.values(st.balances).map(days => Object.keys(days).filter(k => k >= d).length));
     for (const o of Object.values(st.tx)) {
       if (o.src !== 'alert' || o.twin || o.early || o.dropped || !hasDigest.has(o.account)) continue;
-      if (!['new', 'review', 'extra'].includes(o.status) || summaries(o.date) < 3) continue;
+      if (!['new', 'review', 'extra'].includes(o.status) || !holdLike(o) || summaries(o.date) < 3) continue;
       Object.assign(o, { dropped: o.status, status: 'ignored' });
     }
     if (f.unread.length) st.unread = [...f.unread.reverse(), ...st.unread].slice(0, 20);
